@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三项小程序交互</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#21372d;background:#f1f2ea;font-family:system-ui,sans-serif;line-height:1.5}main{margin:7vh auto;width:min(94%,850px);padding:20px}h1{font-size:clamp(30px,7vw,56px);margin:0 0 10px;line-height:1.2}h2{font-size:22px;margin:0 0 18px}header p{color:#536558;margin:0 0 30px}nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:13px}button,input{font:inherit;color:inherit}button{cursor:pointer;background:white;border:1px solid #a7b5a7;border-radius:6px;padding:8px 15px}button:hover{border-color:#346746}button[aria-pressed=true],.primary{background:#23543e;color:white;border-color:#23543e}section{background:#fff;padding:clamp(20px,5vw,48px);border:1px solid #d6ded1;border-radius:12px;min-height:300px}label{display:block;margin-bottom:6px}input{padding:12px;width:100%;border-radius:6px;border:1px solid #9ea99f}output{display:block}#time{font-size:clamp(54px,13vw,88px);line-height:1.15;font-variant-numeric:tabular-nums;margin:0 0 24px}#quantity{font-size:50px;margin:6px 0 20px}#results{padding-left:20px}#results li{margin-bottom:8px}#remove-prompt{margin:14px 0}
+</style></head>
+<body><main><header><h1>日常小程序交互</h1><p>在浏览器里试用三个独立应用的功能摘选。</p></header>
+<nav aria-label="选择应用"><button data-page="focus" aria-pressed="true">日程规划</button><button data-page="wiki" aria-pressed="false">垃圾分类</button><button data-page="cart" aria-pressed="false">自助点单</button></nav>
+<section id="focus"><h2>专注计时</h2><output id="time">25:00</output><button class="primary" id="run">开始</button> <button id="reset">重置</button></section>
+<section id="wiki" hidden><h2>分类查询</h2><label for="term">输入名称或拼音</label><input id="term" placeholder="例如：报纸、baozhi、瓶"><output id="match-count" aria-live="polite"></output><ul id="results"></ul></section>
+<section id="cart" hidden><h2>购物车</h2><p>示例餐品 · 数量</p><output id="quantity" aria-live="polite">1</output><button id="minus">减少</button> <button class="primary" id="plus">增加</button><div id="remove-prompt" hidden>要移除最后一件吗？ <button id="keep">取消</button> <button id="remove">确认删除</button></div></section>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+for(const tab of document.querySelectorAll('[data-page]')) {
+  tab.onclick=()=>{
+    for(const button of document.querySelectorAll('[data-page]'))button.setAttribute('aria-pressed',String(tab===button));
+    for(const section of document.querySelectorAll('section'))section.hidden=section.id!==tab.dataset.page;
+  };
+}
+let remaining=25*60, deadline=0, timer=null;
+function showTime(){byId('time').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');}
+function stop(){clearInterval(timer);timer=null;byId('run').textContent=remaining===0?'重新开始':'继续';}
+function tick(){remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));showTime();if(remaining===0)stop();}
+byId('run').onclick=()=>{
+  if(timer!==null){tick();stop();return;}
+  if(remaining===0)remaining=25*60;
+  deadline=Date.now()+remaining*1000;
+  timer=setInterval(tick,200);byId('run').textContent='暂停';tick();
+};
+byId('reset').onclick=()=>{stop();remaining=25*60;byId('run').textContent='开始';showTime();};
+const terms=[['报纸','baozhi'],['塑料瓶','suliaoping'],['玻璃瓶','boliping'],['纸箱','zhixiang'],['易拉罐','yilaguan']];
+function search(){
+  const q=byId('term').value.trim().toLowerCase();
+  const rank=row=>row.includes(q)?0:row.some(x=>x.startsWith(q))?1:2;
+  const rows=q?terms.filter(row=>row.some(x=>x.includes(q))).sort((a,b)=>rank(a)-rank(b)):[];
+  byId('match-count').textContent=q?'匹配 '+rows.length+' 项':'本小样收录 5 个可回收物词条';
+  byId('results').replaceChildren(...rows.map(([name])=>{const li=document.createElement('li');li.textContent=name+' ／ 可回收物';return li;}));
+}
+byId('term').oninput=search;search();
+let quantity=1;
+function renderCart(){byId('quantity').textContent=quantity;byId('minus').disabled=quantity===0;byId('remove-prompt').hidden=true;}
+byId('plus').onclick=()=>{quantity++;renderCart();};
+byId('minus').onclick=()=>{if(quantity===1)byId('remove-prompt').hidden=false;else if(quantity>1){quantity--;renderCart();}};
+byId('keep').onclick=renderCart;
+byId('remove').onclick=()=>{quantity=0;renderCart();};
+</script></body></html>
